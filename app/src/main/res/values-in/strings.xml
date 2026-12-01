@@ -36,6 +36,7 @@
     <!-- Bottom Workbench Tabs -->
     <string name="tab_looks">Looks</string>
     <string name="tab_adjust">Atur</string>
+    <string name="tab_ai">AI</string>
     <string name="tab_frame">Bingkai</string>
 
     <!-- Looks Tab -->
@@ -77,6 +78,16 @@
     <!-- Settings Bottom Sheet -->
     <string name="settings_title">Pengaturan Studio</string>
     <string name="settings_language">Bahasa Aplikasi</string>
+    <string name="settings_ai_title">Generative AI (Gemini BYOK)</string>
+    <string name="settings_ai_key_hint">Tempel Gemini API Key…</string>
+    <string name="settings_ai_key_helper">Dapatkan key gratis di aistudio.google.com</string>
+    <string name="settings_ai_saved">API Key tersimpan</string>
+    <string name="ai_missing_key">Masukkan Gemini API Key di Pengaturan untuk memakai tab AI.</string>
+    <string name="ai_open_settings">Buka Pengaturan</string>
+    <string name="ai_prompt_hint">Tulis prompt edit atau pilih preset viral…</string>
+    <string name="ai_generate">Generate</string>
+    <string name="ai_generating">Memproses…</string>
+    <string name="ai_revert">Kembali ke Asli</string>
     <string name="lang_system">Sistem</string>
     <string name="lang_english">English</string>
     <string name="lang_indonesian">Indonesia</string>

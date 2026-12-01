@@ -202,6 +202,7 @@ fun LookLiteApp(
     var cropNormY by remember { mutableFloatStateOf(0.5f) }
 
     val customLooks by prefs.customLooksFlow.collectAsState(initial = emptyList())
+    val geminiApiKey by prefs.geminiApiKeyFlow.collectAsState(initial = "")
 
     var showExportDialog by remember { mutableStateOf(false) }
     var showSettingsSheet by remember { mutableStateOf(false) }
@@ -736,6 +737,10 @@ fun LookLiteApp(
         SettingsBottomSheet(
             selectedLanguage = selectedLanguage,
             onLanguageSelected = onChangeLanguage,
+            geminiApiKey = geminiApiKey,
+            onSaveGeminiApiKey = { key ->
+                scope.launch { prefs.saveGeminiApiKey(key) }
+            },
             isDeveloperUnlocked = isDeveloperUnlocked,
             onUnlockDeveloper = { isDeveloperUnlocked = true },
             gpuFrameTimeMs = renderer.lastFrameTimeMs,

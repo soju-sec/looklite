@@ -11,6 +11,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Language
@@ -28,6 +29,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.looklite.android.R
@@ -39,6 +41,8 @@ import app.looklite.android.ui.theme.*
 fun SettingsBottomSheet(
     selectedLanguage: AppLanguageOption,
     onLanguageSelected: (AppLanguageOption) -> Unit,
+    geminiApiKey: String,
+    onSaveGeminiApiKey: (String) -> Unit,
     isDeveloperUnlocked: Boolean,
     onUnlockDeveloper: () -> Unit,
     gpuFrameTimeMs: Float,
@@ -160,6 +164,90 @@ fun SettingsBottomSheet(
                                 color = if (isSelected) Color.White else StudioTextSecondary
                             )
                         }
+                    }
+                }
+            }
+
+            // Generative AI (BYOK Gemini Key) Section
+            var keyInput by remember(geminiApiKey) { mutableStateOf(geminiApiKey) }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.AutoAwesome,
+                        contentDescription = null,
+                        tint = StudioAccent,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_ai_title),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = StudioTextSecondary
+                    )
+                }
+
+                OutlinedTextField(
+                    value = keyInput,
+                    onValueChange = { keyInput = it },
+                    placeholder = {
+                        Text(
+                            text = stringResource(R.string.settings_ai_key_hint),
+                            fontSize = 12.sp,
+                            color = StudioTextSecondary
+                        )
+                    },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    textStyle = TextStyle(color = StudioTextPrimary, fontSize = 13.sp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = StudioAccent,
+                        unfocusedBorderColor = StudioHairlineBorder,
+                        focusedContainerColor = StudioElevatedBg,
+                        unfocusedContainerColor = StudioElevatedBg
+                    ),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_ai_key_helper),
+                        fontSize = 11.sp,
+                        color = StudioAccent,
+                        modifier = Modifier.clickable {
+                            context.startActivity(
+                                Intent(Intent.ACTION_VIEW, Uri.parse("https://aistudio.google.com/apikey"))
+                            )
+                        }
+                    )
+                    Button(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onSaveGeminiApiKey(keyInput)
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.settings_ai_saved),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = StudioAccent),
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                        modifier = Modifier.height(32.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.action_save),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White
+                        )
                     }
                 }
             }

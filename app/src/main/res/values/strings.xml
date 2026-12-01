@@ -36,6 +36,7 @@
     <!-- Bottom Workbench Tabs -->
     <string name="tab_looks">Looks</string>
     <string name="tab_adjust">Adjust</string>
+    <string name="tab_ai">AI</string>
     <string name="tab_frame">Frame</string>
 
     <!-- Looks Tab -->
@@ -77,6 +78,16 @@
     <!-- Settings Bottom Sheet -->
     <string name="settings_title">Studio Settings</string>
     <string name="settings_language">App Language</string>
+    <string name="settings_ai_title">Generative AI (Gemini BYOK)</string>
+    <string name="settings_ai_key_hint">Paste Gemini API Key…</string>
+    <string name="settings_ai_key_helper">Get a free key at aistudio.google.com</string>
+    <string name="settings_ai_saved">API Key saved</string>
+    <string name="ai_missing_key">Add your Gemini API Key in Settings to use AI looks.</string>
+    <string name="ai_open_settings">Open Settings</string>
+    <string name="ai_prompt_hint">Describe your edit or pick a viral preset…</string>
+    <string name="ai_generate">Generate</string>
+    <string name="ai_generating">Generating…</string>
+    <string name="ai_revert">Revert to Original</string>
     <string name="lang_system">System</string>
     <string name="lang_english">English</string>
     <string name="lang_indonesian">Indonesia</string>
