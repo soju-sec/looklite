@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.looklite.android.R
+import app.looklite.android.data.GeminiImageClient
 import app.looklite.android.engine.PresetThumbnailGenerator
 import app.looklite.android.model.*
 import app.looklite.android.ui.theme.*
@@ -47,7 +48,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 enum class WorkbenchTab {
-    LOOKS, ADJUST
+    LOOKS, ADJUST, AI
 }
 
 enum class AdjustSubTab(val labelResId: Int) {
@@ -81,6 +82,14 @@ fun StudioWorkbench(
     // Adjust Tab
     sliders: SliderValues,
     onSliderChanged: (SliderValues) -> Unit,
+    // AI Tab
+    geminiApiKey: String,
+    isAiGenerating: Boolean,
+    hasAiResult: Boolean,
+    aiError: String?,
+    onGenerateAi: (String) -> Unit,
+    onRevertAi: () -> Unit,
+    onOpenAiSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -137,10 +146,20 @@ fun StudioWorkbench(
                     sliders = sliders,
                     onSliderChanged = onSliderChanged
                 )
+
+                WorkbenchTab.AI -> AiPanel(
+                    geminiApiKey = geminiApiKey,
+                    isGenerating = isAiGenerating,
+                    hasAiResult = hasAiResult,
+                    aiError = aiError,
+                    onGenerate = onGenerateAi,
+                    onRevert = onRevertAi,
+                    onOpenSettings = onOpenAiSettings
+                )
             }
         }
 
-        // Apple 0.5.dp hairline divider above bottom 2-tab bar
+        // Apple 0.5.dp hairline divider above bottom 3-tab bar
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -148,7 +167,7 @@ fun StudioWorkbench(
                 .background(StudioHairlineBorder)
         )
 
-        // Flush Bottom Navigation Bar (2 Focused Tabs: Looks, Adjust)
+        // Flush Bottom Navigation Bar (3 Focused Tabs: Looks, Adjust, AI)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -182,6 +201,12 @@ fun StudioWorkbench(
                 icon = Icons.Rounded.Tune,
                 isActive = activeTab == WorkbenchTab.ADJUST,
                 onClick = { onTabSelected(WorkbenchTab.ADJUST) }
+            )
+            DockedNavTab(
+                label = stringResource(R.string.tab_ai),
+                icon = Icons.Rounded.AutoFixHigh,
+                isActive = activeTab == WorkbenchTab.AI,
+                onClick = { onTabSelected(WorkbenchTab.AI) }
             )
         }
     }
@@ -920,6 +945,255 @@ fun BorderlessSlider(
                 radius = 7.5.dp.toPx(),
                 center = Offset(thumbX, y)
             )
+        }
+    }
+}
+
+private data class AiPromptPreset(
+    val title: String,
+    val prompt: String
+)
+
+private val VIRAL_AI_PROMPTS = listOf(
+    AiPromptPreset(
+        "G7X Flash",
+        "Without changing the face features, make this photo look like it was taken on a Canon G7X with direct flash, bright clean skin, crisp contrast, and natural background flash falloff."
+    ),
+    AiPromptPreset(
+        "Meitu Flash",
+        "Without changing the face features, apply a viral Meitu studio flash look with bright porcelain-clean skin, soft highlight glow, neutral whites, and crisp subject pop."
+    ),
+    AiPromptPreset(
+        "Ricoh GR Flash",
+        "Without changing the face features, make this look like a Ricoh GR snapshot with direct on-camera flash, deep punchy blacks, crisp street contrast, and cool-ivory skin tone."
+    ),
+    AiPromptPreset(
+        "Y2K Digicam",
+        "Without changing the face features, transform this into a 2000s Y2K CCD digital camera photo with harsh direct flash, slightly cool nostalgic tones, and crisp flash highlights."
+    ),
+    AiPromptPreset(
+        "Disposable 35mm",
+        "Without changing the face features, make this look like a disposable 35mm film camera shot with flash, warm Kodak-like skin tones, soft shadow lift, and subtle analog grain."
+    ),
+    AiPromptPreset(
+        "Night Street Flash",
+        "Without changing the face features, relight this as a nighttime street flash portrait with bright crisp foreground illumination, dark moody background falloff, and vivid night colors."
+    ),
+    AiPromptPreset(
+        "Douyin Soft Flash",
+        "Without changing the face features, give this a soft Douyin portrait flash aesthetic with translucent radiant skin, rosy-peach cheeks, and dreamy soft highlight bloom."
+    ),
+    AiPromptPreset(
+        "Indoor Neon Fix",
+        "Without changing the face features, remove harsh indoor fluorescent color casts and relight as a clean Canon G7X flash photo with pure neutral whites and vibrant true-to-life colors."
+    ),
+    AiPromptPreset(
+        "Cafe Warm Flash",
+        "Without changing the face features, make this look like a cozy evening cafe snapshot taken with a compact camera flash, warm golden highlights, clean skin, and rich shadows."
+    ),
+    AiPromptPreset(
+        "Editorial B&W Flash",
+        "Without changing the face features, convert this into a high-contrast editorial black and white direct flash photograph with crisp highlights, deep blacks, and fine silver grain."
+    ),
+    AiPromptPreset(
+        "Sunset Fill Flash",
+        "Without changing the face features, balance this with a golden-hour fill flash look, keeping the warm sunset background rich while brightening the subject cleanly."
+    ),
+    AiPromptPreset(
+        "Clean Studio Pop",
+        "Without changing the face features, relight this photo with clean soft studio flash, balanced neutral white balance, crisp clothing textures, and natural skin clarity."
+    )
+)
+
+@Composable
+private fun AiPanel(
+    geminiApiKey: String,
+    isGenerating: Boolean,
+    hasAiResult: Boolean,
+    aiError: String?,
+    onGenerate: (String) -> Unit,
+    onRevert: () -> Unit,
+    onOpenSettings: () -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    var selectedPresetIdx by remember { mutableIntStateOf(0) }
+    var promptText by remember { mutableStateOf(VIRAL_AI_PROMPTS.first().prompt) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        if (geminiApiKey.isBlank()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(StudioElevatedBg)
+                    .border(1.dp, StudioHairlineBorder, RoundedCornerShape(10.dp))
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = stringResource(R.string.ai_missing_key),
+                    fontSize = 11.sp,
+                    color = StudioTextSecondary,
+                    modifier = Modifier.weight(1f).padding(end = 8.dp)
+                )
+                TextButton(
+                    onClick = onOpenSettings,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.ai_open_settings),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = StudioAccent
+                    )
+                }
+            }
+        }
+
+        // Viral Prompt Chips
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            items(VIRAL_AI_PROMPTS.size) { idx ->
+                val item = VIRAL_AI_PROMPTS[idx]
+                val isSelected = idx == selectedPresetIdx && promptText == item.prompt
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (isSelected) StudioAccent else StudioElevatedBg)
+                        .border(
+                            1.dp,
+                            if (isSelected) StudioAccent else StudioHairlineBorder,
+                            RoundedCornerShape(14.dp)
+                        )
+                        .clickable(enabled = !isGenerating) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            selectedPresetIdx = idx
+                            promptText = item.prompt
+                        }
+                        .padding(horizontal = 11.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = item.title,
+                        fontSize = 11.sp,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (isSelected) Color.White else StudioTextSecondary,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+
+        // Editable Prompt Box
+        OutlinedTextField(
+            value = promptText,
+            onValueChange = { promptText = it },
+            enabled = !isGenerating,
+            placeholder = {
+                Text(
+                    text = stringResource(R.string.ai_prompt_hint),
+                    fontSize = 12.sp,
+                    color = StudioTextSecondary
+                )
+            },
+            maxLines = 3,
+            textStyle = TextStyle(color = StudioTextPrimary, fontSize = 12.sp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = StudioAccent,
+                unfocusedBorderColor = StudioHairlineBorder,
+                focusedContainerColor = StudioElevatedBg,
+                unfocusedContainerColor = StudioElevatedBg
+            ),
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        if (!aiError.isNullOrBlank()) {
+            Text(
+                text = aiError,
+                fontSize = 11.sp,
+                color = Color(0xFFFF6B6B),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (hasAiResult) {
+                OutlinedButton(
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onRevert()
+                    },
+                    enabled = !isGenerating,
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, StudioHairlineBorder),
+                    modifier = Modifier.height(38.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.ai_revert),
+                        fontSize = 12.sp,
+                        color = StudioTextPrimary
+                    )
+                }
+            }
+
+            Button(
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    if (geminiApiKey.isBlank()) {
+                        onOpenSettings()
+                    } else {
+                        onGenerate(promptText)
+                    }
+                },
+                enabled = !isGenerating && promptText.isNotBlank(),
+                colors = ButtonDefaults.buttonColors(containerColor = StudioAccent),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(38.dp)
+            ) {
+                if (isGenerating) {
+                    CircularProgressIndicator(
+                        color = Color.White,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.ai_generating),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Rounded.AutoFixHigh,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.ai_generate),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White
+                    )
+                }
+            }
         }
     }
 }

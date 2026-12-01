@@ -61,6 +61,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.core.os.LocaleListCompat
 import androidx.core.view.WindowCompat
 import androidx.exifinterface.media.ExifInterface
+import app.looklite.android.data.GeminiImageClient
 import app.looklite.android.data.PresetCatalog
 import app.looklite.android.data.StudioPreferences
 import app.looklite.android.engine.LookLiteGLView
@@ -216,6 +217,13 @@ fun LookLiteApp(
     var originalBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var isRawPhoto by remember { mutableStateOf(false) }
     var baseThumbPixels by remember { mutableStateOf<IntArray?>(null) }
+    var preAiOriginalBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var preAiPreset by remember { mutableStateOf<PresetProfile?>(null) }
+    var preAiIntensity by remember { mutableIntStateOf(50) }
+    var preAiSliders by remember { mutableStateOf(SliderValues()) }
+    var hasAiResult by remember { mutableStateOf(false) }
+    var isAiGenerating by remember { mutableStateOf(false) }
+    var aiError by remember { mutableStateOf<String?>(null) }
     var containerWidth by remember { mutableFloatStateOf(0f) }
     var containerHeight by remember { mutableFloatStateOf(0f) }
 
@@ -237,6 +245,9 @@ fun LookLiteApp(
             if (decoded != null) {
                 val bmp = decoded.bitmap
                 originalBitmap = bmp
+                preAiOriginalBitmap = null
+                hasAiResult = false
+                aiError = null
                 isRawPhoto = decoded.isRaw
                 renderer.setImageBitmap(bmp)
                 cropNormX = 0.5f
@@ -701,7 +712,81 @@ fun LookLiteApp(
                 currentSliders = newSliders
                 renderer.setSliders(newSliders)
                 glView?.requestRender()
-            }
+            },
+            geminiApiKey = geminiApiKey,
+            isAiGenerating = isAiGenerating,
+            hasAiResult = hasAiResult,
+            aiError = aiError,
+            onGenerateAi = { prompt ->
+                val activeBmp = originalBitmap ?: return@StudioWorkbench
+                if (!hasAiResult) {
+                    preAiOriginalBitmap = activeBmp
+                    preAiPreset = activePreset
+                    preAiIntensity = intensity
+                    preAiSliders = currentSliders
+                }
+                val sourceBmp = preAiOriginalBitmap ?: activeBmp
+                isAiGenerating = true
+                aiError = null
+                scope.launch {
+                    val result = GeminiImageClient.editImage(geminiApiKey, sourceBmp, prompt)
+                    isAiGenerating = false
+                    result.onSuccess { aiBmp ->
+                        originalBitmap = aiBmp
+                        hasAiResult = true
+                        renderer.setImageBitmap(aiBmp)
+                        renderer.setLut(LutLoader.createIdentityLut(17), 17, "early")
+                        val neutral = SliderValues()
+                        currentSliders = neutral
+                        baseSlidersForReset = neutral
+                        intensity = 100
+                        activeCustomLookId = null
+                        activeLabel = "AI"
+                        renderer.setSliders(neutral)
+                        renderer.setIntensity(100)
+                        glView?.requestRender()
+                        scope.launch {
+                            val mask = SubjectMaskProcessor.generateSubjectMask(aiBmp)
+                            renderer.setSubjectMask(mask)
+                            glView?.requestRender()
+                        }
+                        baseThumbPixels = withContext(Dispatchers.Default) {
+                            PresetThumbnailGenerator.createBaseThumbnail(aiBmp)
+                        }
+                    }.onFailure { err ->
+                        aiError = err.message ?: "AI generation failed"
+                    }
+                }
+            },
+            onRevertAi = {
+                val orig = preAiOriginalBitmap ?: return@StudioWorkbench
+                originalBitmap = orig
+                hasAiResult = false
+                aiError = null
+                renderer.setImageBitmap(orig)
+                val restoredPreset = preAiPreset ?: activePreset
+                activePreset = restoredPreset
+                activeLabel = restoredPreset.name
+                intensity = preAiIntensity
+                currentSliders = preAiSliders
+                baseSlidersForReset = restoredPreset.defaultSliders
+                val loaded = LutLoader.loadLut(context, restoredPreset.lutFile)
+                renderer.setLut(loaded.buffer, loaded.size, restoredPreset.lutStage)
+                renderer.setSliders(preAiSliders)
+                renderer.setIntensity(preAiIntensity)
+                glView?.requestRender()
+                scope.launch {
+                    val mask = SubjectMaskProcessor.generateSubjectMask(orig)
+                    renderer.setSubjectMask(mask)
+                    glView?.requestRender()
+                }
+                scope.launch {
+                    baseThumbPixels = withContext(Dispatchers.Default) {
+                        PresetThumbnailGenerator.createBaseThumbnail(orig)
+                    }
+                }
+            },
+            onOpenAiSettings = { showSettingsSheet = true }
         )
     }
 
