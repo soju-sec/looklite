@@ -176,6 +176,7 @@ object PresetCatalog {
             skinSmooth = obj.optDouble("skin_smooth", 0.0).toFloat(),
             skinRadiance = obj.optDouble("skin_radiance", 0.0).toFloat(),
             naturalSkin = obj.optDouble("natural_skin", 0.0).toFloat(),
+            flashPop = obj.optDouble("flash_pop", 0.0).toFloat(),
             clarity = obj.optDouble("clarity", 0.0).toFloat(),
             glow = obj.optDouble("glow", 0.0).toFloat(),
             sharpness = obj.optDouble("sharpness", 0.0).toFloat(),

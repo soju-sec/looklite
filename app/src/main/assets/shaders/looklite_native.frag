@@ -7,6 +7,8 @@ out vec4 fragColor;
 
 uniform sampler2D uImage;
 uniform sampler3D uLut;
+uniform sampler2D uSubjectMask;
+uniform int uHasSubjectMask;
 uniform float uLutSize;
 uniform float uLutIntensity;
 uniform int uLutStage;
@@ -33,6 +35,7 @@ uniform float uGrainSize;
 uniform float uSkinSmooth;
 uniform float uSkinRadiance;
 uniform float uNaturalSkin;
+uniform float uFlashPop;
 uniform float uClarity;
 uniform float uGlow;
 uniform float uSharpness;
@@ -236,6 +239,35 @@ vec3 applyNaturalSkin(vec3 c, vec2 uv, float amount) {
     return clamp(mix(evened, healthyLift, t * 0.70), 0.0, 1.0);
 }
 
+vec3 applyFlashRelight(vec3 c, vec2 uv, float amount) {
+    if (amount <= 0.0) return c;
+    float t = clamp(amount / 100.0, 0.0, 1.0);
+
+    float m;
+    if (uHasSubjectMask == 1) {
+        m = clamp(texture(uSubjectMask, uv).r, 0.0, 1.0);
+    } else {
+        float dist = length((uv - vec2(0.5)) * vec2(1.0, 0.85));
+        m = clamp(1.0 - smoothstep(0.16, 0.78, dist), 0.0, 1.0);
+    }
+
+    // Subject: direct on-camera flash pop (clean exposure lift + punchy crispness + neutral-warm ivory highlights)
+    vec3 subj = c * (1.0 + 0.24 * t);
+    vec3 subjLift = 1.0 - (1.0 - subj) * (1.0 - vec3(0.11, 0.10, 0.09) * t);
+    // Neutralize indoor fluorescent magenta/green cast on subject midtones/highlights
+    float subjL = lum(subjLift);
+    float hiMask = smoothstep(0.35, 0.85, subjL);
+    subjLift.g = mix(subjLift.g, (subjLift.r + subjLift.b) * 0.5, 0.08 * t * hiMask);
+    // Crisp flash micro-contrast on subject
+    subjLift = clamp((subjLift - 0.5) * (1.0 + 0.10 * t) + 0.5, 0.0, 1.0);
+
+    // Background: natural inverse-square flash falloff (darker, deeper shadows)
+    vec3 bg = c * mix(1.0, 0.68, t);
+    bg = clamp(pow(max(bg, vec3(0.0)), vec3(1.0 + 0.16 * t)), 0.0, 1.0);
+
+    return clamp(mix(bg, subjLift, m), 0.0, 1.0);
+}
+
 vec3 applyClarityGlowSharp(vec3 c, vec2 uv, float clarity, float glow, float sharpness) {
     if (clarity == 0.0 && glow <= 0.0 && sharpness <= 0.0) return c;
 
@@ -354,6 +386,7 @@ void main() {
         c = colorBlock(c);
         c = applyLut(c);
     }
+    c = applyFlashRelight(c, vUv, uFlashPop);
     c = applyClarityGlowSharp(c, vUv, uClarity, uGlow, uSharpness);
     c = vignette(c, uVignette);
     c = filmGrain(c, uGrainIntensity, uGrainSize);

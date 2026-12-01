@@ -729,6 +729,7 @@ private fun AdjustPanel(
                     DetentSliderRow("Shadows", sliders.shadows, -100f, 100f, 0f) { onSliderChanged(sliders.copy(shadows = it)) }
                     DetentSliderRow("Whites", sliders.whites, -100f, 100f, 0f) { onSliderChanged(sliders.copy(whites = it)) }
                     DetentSliderRow("Blacks", sliders.blacks, -100f, 100f, 0f) { onSliderChanged(sliders.copy(blacks = it)) }
+                    DetentSliderRow("Flash Pop", sliders.flashPop, 0f, 100f, 0f) { onSliderChanged(sliders.copy(flashPop = it)) }
                 }
 
                 AdjustSubTab.COLOR -> {

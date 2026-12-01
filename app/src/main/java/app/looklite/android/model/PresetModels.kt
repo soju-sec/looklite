@@ -62,6 +62,7 @@ data class SliderValues(
     val skinSmooth: Float = 0f,
     val skinRadiance: Float = 0f,
     val naturalSkin: Float = 0f,
+    val flashPop: Float = 0f,
     val clarity: Float = 0f,
     val glow: Float = 0f,
     val sharpness: Float = 0f,

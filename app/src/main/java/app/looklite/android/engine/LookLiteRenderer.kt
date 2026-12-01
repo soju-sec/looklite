@@ -24,6 +24,7 @@ class LookLiteRenderer(private val context: Context) : GLSurfaceView.Renderer {
 
     private var imageTexId = 0
     private var lutTexId = 0
+    private var subjectMaskTexId = 0
 
     private var surfaceWidth = 1
     private var surfaceHeight = 1
@@ -39,6 +40,9 @@ class LookLiteRenderer(private val context: Context) : GLSurfaceView.Renderer {
     private val lock = Any()
     private var pendingBitmap: Bitmap? = null
     private var pendingLutBuffer: ByteBuffer? = null
+    private var pendingSubjectMask: Bitmap? = null
+    private var subjectMaskDirty = false
+    private var hasSubjectMask = false
     private var lutSize = 17
     private var lutStage = 0 // 0 = early, 1 = late
     private var lutIntensity = 1.0f
@@ -109,13 +113,21 @@ class LookLiteRenderer(private val context: Context) : GLSurfaceView.Renderer {
         GLES30.glBindVertexArray(0)
 
         // Setup Textures
-        val textures = IntArray(2)
-        GLES30.glGenTextures(2, textures, 0)
+        val textures = IntArray(3)
+        GLES30.glGenTextures(3, textures, 0)
         imageTexId = textures[0]
         lutTexId = textures[1]
+        subjectMaskTexId = textures[2]
 
         // Default 2D texture
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, imageTexId)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+
+        // Subject Mask 2D texture
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, subjectMaskTexId)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
@@ -145,6 +157,8 @@ class LookLiteRenderer(private val context: Context) : GLSurfaceView.Renderer {
         val frameStartNs = System.nanoTime()
         var bmpToUpload: Bitmap? = null
         var lutToUpload: ByteBuffer? = null
+        var maskToUpload: Bitmap? = null
+        var uploadMaskNow = false
         var currentLutSize = 17
 
         synchronized(lock) {
@@ -157,11 +171,24 @@ class LookLiteRenderer(private val context: Context) : GLSurfaceView.Renderer {
                 pendingLutBuffer = null
                 currentLutSize = lutSize
             }
+            if (subjectMaskDirty) {
+                maskToUpload = pendingSubjectMask
+                pendingSubjectMask = null
+                subjectMaskDirty = false
+                uploadMaskNow = true
+            }
         }
 
         bmpToUpload?.let { bmp ->
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, imageTexId)
             GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, bmp, 0)
+        }
+
+        if (uploadMaskNow) {
+            maskToUpload?.let { maskBmp ->
+                GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, subjectMaskTexId)
+                GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, maskBmp, 0)
+            }
         }
 
         lutToUpload?.let { buf ->
@@ -182,8 +209,13 @@ class LookLiteRenderer(private val context: Context) : GLSurfaceView.Renderer {
         GLES30.glBindTexture(GLES30.GL_TEXTURE_3D, lutTexId)
         setUniform1i("uLut", 1)
 
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE2)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, subjectMaskTexId)
+        setUniform1i("uSubjectMask", 2)
+
         // Push uniforms
         synchronized(lock) {
+            setUniform1i("uHasSubjectMask", if (hasSubjectMask) 1 else 0)
             setUniform1f("uLutSize", lutSize.toFloat())
             setUniform1f("uLutIntensity", lutIntensity)
             setUniform1i("uLutStage", lutStage)
@@ -213,6 +245,7 @@ class LookLiteRenderer(private val context: Context) : GLSurfaceView.Renderer {
             setUniform1f("uSkinSmooth", s.skinSmooth)
             setUniform1f("uSkinRadiance", s.skinRadiance)
             setUniform1f("uNaturalSkin", s.naturalSkin)
+            setUniform1f("uFlashPop", s.flashPop)
             setUniform1f("uClarity", s.clarity)
             setUniform1f("uGlow", s.glow)
             setUniform1f("uSharpness", s.sharpness)
@@ -254,9 +287,20 @@ class LookLiteRenderer(private val context: Context) : GLSurfaceView.Renderer {
         val (minRgb, maxRgb, wbRgb) = analyzeAutoColor(bitmap)
         synchronized(lock) {
             pendingBitmap = bitmap
+            pendingSubjectMask = null
+            subjectMaskDirty = true
+            hasSubjectMask = false
             autoMin = minRgb
             autoMax = maxRgb
             autoWb = wbRgb
+        }
+    }
+
+    fun setSubjectMask(mask: Bitmap?) {
+        synchronized(lock) {
+            pendingSubjectMask = mask
+            subjectMaskDirty = true
+            hasSubjectMask = mask != null
         }
     }
 
@@ -473,11 +517,11 @@ class LookLiteRenderer(private val context: Context) : GLSurfaceView.Renderer {
 
     private fun cacheUniformLocations() {
         val names = arrayOf(
-            "uImage", "uLut", "uLutSize", "uLutIntensity", "uLutStage", "uShowBefore", "uSplitPos",
+            "uImage", "uLut", "uSubjectMask", "uHasSubjectMask", "uLutSize", "uLutIntensity", "uLutStage", "uShowBefore", "uSplitPos",
             "uAutoColor", "uAutoMin", "uAutoMax", "uAutoWb",
             "uExposure", "uContrast", "uHighlights", "uShadows", "uWhites", "uBlacks",
             "uTemp", "uTint", "uVibrance", "uSaturation", "uVignette",
-            "uGrainIntensity", "uGrainSize", "uSkinSmooth", "uSkinRadiance", "uNaturalSkin",
+            "uGrainIntensity", "uGrainSize", "uSkinSmooth", "uSkinRadiance", "uNaturalSkin", "uFlashPop",
             "uClarity", "uGlow", "uSharpness", "uResolution",
             "uHslRed", "uHslOrange", "uHslYellow", "uHslGreen",
             "uHslAqua", "uHslBlue", "uHslPurple", "uHslMagenta",

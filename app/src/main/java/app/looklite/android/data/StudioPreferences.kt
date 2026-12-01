@@ -20,6 +20,7 @@ class StudioPreferences(private val context: Context) {
         val LANGUAGE = stringPreferencesKey("app_language")
         val CUSTOM_LOOKS = stringPreferencesKey("custom_looks_json")
         val FRAME_TEMPLATES = stringPreferencesKey("frame_templates_json")
+        val GEMINI_API_KEY = stringPreferencesKey("gemini_api_key")
     }
 
     val languageFlow: Flow<AppLanguageOption> = context.studioDataStore.data.map { prefs ->
@@ -36,6 +37,16 @@ class StudioPreferences(private val context: Context) {
 
     val frameTemplatesFlow: Flow<List<CustomFrameTemplate>> = context.studioDataStore.data.map { prefs ->
         parseFrameTemplates(prefs[Keys.FRAME_TEMPLATES])
+    }
+
+    val geminiApiKeyFlow: Flow<String> = context.studioDataStore.data.map { prefs ->
+        prefs[Keys.GEMINI_API_KEY] ?: ""
+    }
+
+    suspend fun saveGeminiApiKey(apiKey: String) {
+        context.studioDataStore.edit { prefs ->
+            prefs[Keys.GEMINI_API_KEY] = apiKey.trim()
+        }
     }
 
     suspend fun setLanguage(option: AppLanguageOption) {
@@ -77,6 +88,7 @@ class StudioPreferences(private val context: Context) {
                 put("skinSmooth", s.skinSmooth.toDouble())
                 put("skinRadiance", s.skinRadiance.toDouble())
                 put("naturalSkin", s.naturalSkin.toDouble())
+                put("flashPop", s.flashPop.toDouble())
                 put("clarity", s.clarity.toDouble())
                 put("glow", s.glow.toDouble())
                 put("sharpness", s.sharpness.toDouble())
@@ -121,6 +133,7 @@ class StudioPreferences(private val context: Context) {
                         skinSmooth = sObj.optDouble("skinSmooth", 0.0).toFloat(),
                         skinRadiance = sObj.optDouble("skinRadiance", 0.0).toFloat(),
                         naturalSkin = sObj.optDouble("naturalSkin", 0.0).toFloat(),
+                        flashPop = sObj.optDouble("flashPop", 0.0).toFloat(),
                         clarity = sObj.optDouble("clarity", 0.0).toFloat(),
                         glow = sObj.optDouble("glow", 0.0).toFloat(),
                         sharpness = sObj.optDouble("sharpness", 0.0).toFloat()
