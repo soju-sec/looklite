@@ -97,15 +97,13 @@ object PresetCatalog {
             for (i in 0 until arr.length()) {
                 val obj = arr.getJSONObject(i)
                 val id = obj.getString("preset_id")
-                val brandStr = obj.optString("camera_system", "poles")
+                val brandStr = obj.optString("camera_system", "kodak")
                 val brand = when (brandStr.lowercase()) {
-                    "digicam", "rico" -> CameraBrand.DIGICAM
                     "fuji", "fujifilm" -> CameraBrand.FUJIFILM
                     "kodak" -> CameraBrand.KODAK
                     "leica" -> CameraBrand.LEICA
                     "hasselblad" -> CameraBrand.HASSELBLAD
-                    "ilford", "vintage" -> CameraBrand.VINTAGE
-                    else -> CameraBrand.INSTANT
+                    else -> continue
                 }
                 val name = obj.optString("display_label", obj.optString("look_name", id))
                 val tag = obj.optString("tag", "")

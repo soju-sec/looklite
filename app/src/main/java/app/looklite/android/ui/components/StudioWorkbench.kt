@@ -264,9 +264,6 @@ private fun LooksPanel(
                     LookCategory.FUJI -> "Fuji"
                     LookCategory.LEICA -> "Leica"
                     LookCategory.HASSELBLAD -> "Hasselblad"
-                    LookCategory.ILFORD -> "Ilford"
-                    LookCategory.DIGICAM -> "Digicam"
-                    LookCategory.INSTANT -> stringResource(R.string.cat_instant)
                 }
 
                 Column(
@@ -359,9 +356,6 @@ private fun LooksPanel(
                     LookCategory.FUJI -> presets.filter { it.brand == CameraBrand.FUJIFILM }
                     LookCategory.LEICA -> presets.filter { it.brand == CameraBrand.LEICA }
                     LookCategory.HASSELBLAD -> presets.filter { it.brand == CameraBrand.HASSELBLAD }
-                    LookCategory.ILFORD -> presets.filter { it.brand == CameraBrand.VINTAGE }
-                    LookCategory.DIGICAM -> presets.filter { it.brand == CameraBrand.DIGICAM }
-                    LookCategory.INSTANT -> presets.filter { it.brand == CameraBrand.INSTANT }
                     LookCategory.MY_LOOKS -> emptyList()
                 }
             }

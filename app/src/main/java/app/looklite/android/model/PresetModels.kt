@@ -1,13 +1,10 @@
 package app.looklite.android.model
 
 enum class CameraBrand(val id: String, val displayName: String) {
-    INSTANT("instant", "INSTANT"),
     FUJIFILM("fuji", "FUJI"),
     KODAK("kodak", "KODAK"),
     LEICA("leica", "LEICA"),
-    HASSELBLAD("hasselblad", "HASSELBLAD"),
-    VINTAGE("vintage", "ILFORD"),
-    DIGICAM("digicam", "DIGICAM")
+    HASSELBLAD("hasselblad", "HASSELBLAD")
 }
 
 data class ColorBalance(
@@ -94,10 +91,7 @@ enum class LookCategory {
     KODAK,
     FUJI,
     LEICA,
-    HASSELBLAD,
-    ILFORD,
-    DIGICAM,
-    INSTANT
+    HASSELBLAD
 }
 
 data class CustomLook(

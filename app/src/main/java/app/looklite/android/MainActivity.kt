@@ -68,6 +68,7 @@ import app.looklite.android.engine.LookLiteRenderer
 import app.looklite.android.engine.LutLoader
 import app.looklite.android.engine.PresetThumbnailGenerator
 import app.looklite.android.engine.RawImageDecoder
+import app.looklite.android.engine.SubjectMaskProcessor
 import app.looklite.android.model.*
 import app.looklite.android.ui.components.*
 import app.looklite.android.ui.theme.*
@@ -240,6 +241,11 @@ fun LookLiteApp(
                 cropNormX = 0.5f
                 cropNormY = 0.5f
                 glView?.requestRender()
+                scope.launch {
+                    val mask = SubjectMaskProcessor.generateSubjectMask(bmp)
+                    renderer.setSubjectMask(mask)
+                    glView?.requestRender()
+                }
                 baseThumbPixels = withContext(Dispatchers.Default) {
                     PresetThumbnailGenerator.createBaseThumbnail(bmp)
                 }
@@ -617,6 +623,11 @@ fun LookLiteApp(
                             cropNormX = 0.5f
                             cropNormY = 0.5f
                             glView?.requestRender()
+                            scope.launch {
+                                val mask = SubjectMaskProcessor.generateSubjectMask(rotated)
+                                renderer.setSubjectMask(mask)
+                                glView?.requestRender()
+                            }
                             baseThumbPixels = withContext(Dispatchers.Default) {
                                 PresetThumbnailGenerator.createBaseThumbnail(rotated)
                             }
