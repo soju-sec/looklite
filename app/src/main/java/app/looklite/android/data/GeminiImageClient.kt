@@ -16,7 +16,10 @@ import kotlin.math.roundToInt
 
 object GeminiImageClient {
 
-    private const val MODEL_ID = "gemini-2.0-flash-exp-image-generation"
+    private val MODEL_CANDIDATES = listOf(
+        "gemini-2.5-flash-image",
+        "gemini-2.5-flash-image-preview"
+    )
     private const val MAX_INPUT_EDGE = 1536
 
     suspend fun editImage(
@@ -52,45 +55,50 @@ object GeminiImageClient {
             }
         }
 
-        val endpoint = "https://generativelanguage.googleapis.com/v1beta/models/$MODEL_ID:generateContent?key=$cleanKey"
-        var conn: HttpURLConnection? = null
-        try {
-            conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"
-                connectTimeout = 20_000
-                readTimeout = 60_000
-                doOutput = true
-                setRequestProperty("Content-Type", "application/json; charset=UTF-8")
-            }
+        val payload = buildRequestJson(base64Jpeg, cleanPrompt)
+        var lastError: Throwable = IllegalStateException("Failed to reach Gemini API")
 
-            val payload = buildRequestJson(base64Jpeg, cleanPrompt)
-            conn.outputStream.use { os ->
-                os.write(payload.toByteArray(Charsets.UTF_8))
-            }
+        for (modelId in MODEL_CANDIDATES) {
+            val endpoint = "https://generativelanguage.googleapis.com/v1beta/models/$modelId:generateContent?key=$cleanKey"
+            var conn: HttpURLConnection? = null
+            try {
+                conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 20_000
+                    readTimeout = 60_000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                }
 
-            val code = conn.responseCode
-            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-            val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+                conn.outputStream.use { os ->
+                    os.write(payload.toByteArray(Charsets.UTF_8))
+                }
 
-            if (code !in 200..299) {
-                val parsedErr = extractBase64Image(body).exceptionOrNull()?.message
-                return@withContext Result.failure(
-                    IllegalStateException(parsedErr ?: "HTTP $code from Gemini API")
-                )
-            }
+                val code = conn.responseCode
+                val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
 
-            val base64Out = extractBase64Image(body).getOrElse {
-                return@withContext Result.failure(it)
+                if (code !in 200..299) {
+                    val parsedErr = extractBase64Image(body).exceptionOrNull()?.message
+                    lastError = IllegalStateException(parsedErr ?: "HTTP $code from Gemini API")
+                    if (code == 404) continue
+                    return@withContext Result.failure(lastError)
+                }
+
+                val base64Out = extractBase64Image(body).getOrElse {
+                    return@withContext Result.failure(it)
+                }
+                val bytes = Base64.decode(base64Out, Base64.DEFAULT)
+                val outBmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                    ?: return@withContext Result.failure(IllegalStateException("Failed to decode AI image."))
+                return@withContext Result.success(outBmp)
+            } catch (t: Throwable) {
+                return@withContext Result.failure(t)
+            } finally {
+                conn?.disconnect()
             }
-            val bytes = Base64.decode(base64Out, Base64.DEFAULT)
-            val outBmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                ?: return@withContext Result.failure(IllegalStateException("Failed to decode AI image."))
-            Result.success(outBmp)
-        } catch (t: Throwable) {
-            Result.failure(t)
-        } finally {
-            conn?.disconnect()
         }
+        Result.failure(lastError)
     }
 
     internal fun buildRequestJson(base64Jpeg: String, prompt: String): String {
