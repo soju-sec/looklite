@@ -80,7 +80,13 @@ object GeminiImageClient {
 
                 if (code !in 200..299) {
                     val parsedErr = extractBase64Image(body).exceptionOrNull()?.message
-                    lastError = IllegalStateException(parsedErr ?: "HTTP $code from Gemini API")
+                    lastError = if (code == 429 || parsedErr?.contains("quota", ignoreCase = true) == true) {
+                        IllegalStateException(
+                            "Gemini Image API requires billing (free tier quota is 0). Use \"Copy & Open Gemini\" for free editing."
+                        )
+                    } else {
+                        IllegalStateException(parsedErr ?: "HTTP $code from Gemini API")
+                    }
                     if (code == 404) continue
                     return@withContext Result.failure(lastError)
                 }

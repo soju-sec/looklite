@@ -88,6 +88,9 @@
     <string name="ai_generate">Generate</string>
     <string name="ai_generating">Memproses…</string>
     <string name="ai_revert">Kembali ke Asli</string>
+    <string name="ai_copy_prompt">Salin</string>
+    <string name="ai_copy_open_gemini">Salin &amp; Buka Gemini</string>
+    <string name="ai_prompt_copied">Prompt disalin</string>
     <string name="lang_system">Sistem</string>
     <string name="lang_english">English</string>
     <string name="lang_indonesian">Indonesia</string>

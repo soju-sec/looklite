@@ -88,6 +88,9 @@
     <string name="ai_generate">Generate</string>
     <string name="ai_generating">Generating…</string>
     <string name="ai_revert">Revert to Original</string>
+    <string name="ai_copy_prompt">Copy</string>
+    <string name="ai_copy_open_gemini">Copy &amp; Open Gemini</string>
+    <string name="ai_prompt_copied">Prompt copied to clipboard</string>
     <string name="lang_system">System</string>
     <string name="lang_english">English</string>
     <string name="lang_indonesian">Indonesia</string>

@@ -1,5 +1,8 @@
 package app.looklite.android.ui.components
 
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -30,9 +33,11 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -1015,6 +1020,8 @@ private fun AiPanel(
     onRevert: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
     val haptic = LocalHapticFeedback.current
     var selectedPresetIdx by remember { mutableIntStateOf(0) }
     var promptText by remember { mutableStateOf(VIRAL_AI_PROMPTS.first().prompt) }
@@ -1139,14 +1146,70 @@ private fun AiPanel(
                     enabled = !isGenerating,
                     shape = RoundedCornerShape(10.dp),
                     border = BorderStroke(1.dp, StudioHairlineBorder),
+                    contentPadding = PaddingValues(horizontal = 10.dp),
                     modifier = Modifier.height(38.dp)
                 ) {
                     Text(
                         text = stringResource(R.string.ai_revert),
-                        fontSize = 12.sp,
+                        fontSize = 11.sp,
                         color = StudioTextPrimary
                     )
                 }
+            }
+
+            OutlinedButton(
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    clipboard.setText(AnnotatedString(promptText))
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.ai_prompt_copied),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                },
+                enabled = !isGenerating && promptText.isNotBlank(),
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, StudioHairlineBorder),
+                contentPadding = PaddingValues(horizontal = 10.dp),
+                modifier = Modifier.height(38.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.ContentCopy,
+                    contentDescription = stringResource(R.string.ai_copy_prompt),
+                    tint = StudioTextPrimary,
+                    modifier = Modifier.size(15.dp)
+                )
+            }
+
+            OutlinedButton(
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    clipboard.setText(AnnotatedString(promptText))
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.ai_prompt_copied),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    context.startActivity(
+                        Intent(Intent.ACTION_VIEW, Uri.parse("https://gemini.google.com/"))
+                    )
+                },
+                enabled = !isGenerating && promptText.isNotBlank(),
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, StudioAccent.copy(alpha = 0.65f)),
+                contentPadding = PaddingValues(horizontal = 10.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(38.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.ai_copy_open_gemini),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = StudioAccent,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
 
             Button(
@@ -1161,31 +1224,23 @@ private fun AiPanel(
                 enabled = !isGenerating && promptText.isNotBlank(),
                 colors = ButtonDefaults.buttonColors(containerColor = StudioAccent),
                 shape = RoundedCornerShape(10.dp),
-                modifier = Modifier
-                    .weight(1f)
-                    .height(38.dp)
+                contentPadding = PaddingValues(horizontal = 14.dp),
+                modifier = Modifier.height(38.dp)
             ) {
                 if (isGenerating) {
                     CircularProgressIndicator(
                         color = Color.White,
                         strokeWidth = 2.dp,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(R.string.ai_generating),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White
+                        modifier = Modifier.size(15.dp)
                     )
                 } else {
                     Icon(
                         imageVector = Icons.Rounded.AutoFixHigh,
                         contentDescription = null,
                         tint = Color.White,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(15.dp)
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(5.dp))
                     Text(
                         text = stringResource(R.string.ai_generate),
                         fontSize = 12.sp,
